@@ -7,6 +7,7 @@ use std::path::PathBuf;
 use std::rc::Rc;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::Arc;
+use std::time::Instant;
 
 use crate::api;
 use crate::config::Config;
@@ -66,6 +67,12 @@ pub struct Ui {
     updating: Cell<bool>,
     /// Number of dialogs open; the panel must not close itself while one has the focus.
     pub busy: Cell<u32>,
+    /// When the panel last lost the keyboard focus while open.
+    focus_lost_at: Cell<Option<Instant>>,
+    /// A check for closing after a focus loss is running.
+    focus_watch: Cell<bool>,
+    /// The device chosen in the Taildrop list, kept across refreshes that reorder it.
+    chosen_target: RefCell<Option<String>>,
     current_tab: RefCell<String>,
     transfers: RefCell<Vec<Transfer>>,
     toast_timer: RefCell<Option<glib::SourceId>>,
@@ -373,6 +380,9 @@ impl Ui {
             snapshot: RefCell::new(Snapshot::default()),
             updating: Cell::new(false),
             busy: Cell::new(0),
+            focus_lost_at: Cell::new(None),
+            focus_watch: Cell::new(false),
+            chosen_target: RefCell::new(None),
             current_tab: RefCell::new("devices".into()),
             transfers: RefCell::new(Vec::new()),
             toast_timer: RefCell::new(None),
@@ -447,8 +457,11 @@ impl Ui {
         if panel_mode {
             let u = ui.clone();
             ui.window.connect_is_active_notify(move |w| {
-                if !w.is_active() && u.busy.get() == 0 {
-                    u.close();
+                if w.is_active() {
+                    u.focus_lost_at.set(None);
+                } else if u.is_open() {
+                    u.focus_lost_at.set(Some(Instant::now()));
+                    u.watch_focus();
                 }
             });
         }
@@ -485,6 +498,56 @@ impl Ui {
 
     pub fn is_open(&self) -> bool {
         self.window.is_visible() && self.revealer.reveals_child()
+    }
+
+    /// The panel lost the keyboard focus a moment ago. A click on the tray icon or a bar
+    /// button takes the focus before its own toggle arrives; that toggle must not reopen
+    /// the panel the focus loss just closed.
+    pub fn just_dismissed(&self) -> bool {
+        self.focus_lost_at
+            .get()
+            .is_some_and(|t| t.elapsed() < std::time::Duration::from_millis(600))
+    }
+
+    /// A popover (the device list, a context menu) is open inside the panel. It is a
+    /// surface of its own, so it takes the keyboard focus from the panel while it is shown.
+    fn popover_open(&self) -> bool {
+        fn walk(w: &gtk::Widget) -> bool {
+            if w.is::<gtk::Popover>() && w.is_visible() {
+                return true;
+            }
+            let mut c = w.first_child();
+            while let Some(child) = c {
+                if walk(&child) {
+                    return true;
+                }
+                c = child.next_sibling();
+            }
+            false
+        }
+        walk(self.window.upcast_ref())
+    }
+
+    /// Close the panel once the focus has really gone elsewhere: not to one of its own
+    /// popovers or dialogs. Checks again while those are open, since clicking outside
+    /// closes a popover without giving the focus back to the panel.
+    fn watch_focus(self: &Rc<Self>) {
+        if self.focus_watch.replace(true) {
+            return;
+        }
+        let u = self.clone();
+        glib::timeout_add_local(std::time::Duration::from_millis(50), move || {
+            if u.window.is_active() || !u.is_open() {
+                u.focus_watch.set(false);
+                return glib::ControlFlow::Break;
+            }
+            if u.busy.get() > 0 || u.popover_open() {
+                return glib::ControlFlow::Continue;
+            }
+            u.focus_watch.set(false);
+            u.close();
+            glib::ControlFlow::Break
+        });
     }
 
     pub fn open(self: &Rc<Self>) {
@@ -556,6 +619,8 @@ impl Ui {
         if *self.snapshot.borrow() == snap {
             return;
         }
+        // read the choice against the list it was made in, before that list is replaced
+        *self.chosen_target.borrow_mut() = self.selected_target().map(|(id, _)| id);
         *self.snapshot.borrow_mut() = snap;
         self.rebuild();
         self.handle_received();
@@ -946,10 +1011,24 @@ impl Ui {
 
     fn build_taildrop(self: &Rc<Self>, snap: &Snapshot) {
         // keep the chosen device selected across refreshes
-        let chosen = self.selected_target().map(|(id, _)| id);
+        let chosen = self.chosen_target.borrow_mut().take();
         let names: Vec<String> = snap.targets.iter().map(|t| t.node.short_name()).collect();
-        let refs: Vec<&str> = names.iter().map(String::as_str).collect();
-        self.targets.set_model(Some(&gtk::StringList::new(&refs)));
+        // Replacing the model resets the list, and closes it if it is open: only do it
+        // when the devices themselves changed.
+        let current: Vec<String> = self
+            .targets
+            .model()
+            .and_downcast::<gtk::StringList>()
+            .map(|m| {
+                (0..m.n_items())
+                    .filter_map(|i| m.string(i).map(|s| s.to_string()))
+                    .collect()
+            })
+            .unwrap_or_default();
+        if current != names {
+            let refs: Vec<&str> = names.iter().map(String::as_str).collect();
+            self.targets.set_model(Some(&gtk::StringList::new(&refs)));
+        }
         let online: Vec<String> = snap
             .peers()
             .into_iter()

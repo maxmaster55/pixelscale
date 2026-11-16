@@ -199,6 +199,8 @@ impl App {
                 let ui = self.ui();
                 if ui.is_open() {
                     ui.close();
+                } else if ui.just_dismissed() {
+                    // the click that sent this toggle already closed the panel
                 } else {
                     ui.open();
                 }
