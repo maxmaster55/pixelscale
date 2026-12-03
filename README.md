@@ -1,11 +1,11 @@
 # Pixelscale
 
-A Tailscale panel in the [Glowgrid](https://github.com/maxmaster55/pixal_design_system) pixel style:
-dark, square, hard-edged, lit only by its palette.
+A Tailscale panel in the [Glowgrid](https://github.com/maxmaster55/pixel_design_system) pixel style:
+dark HUD panels in flat 2 px pixel frames, warm-white pixel type, gold as the one accent.
 
-![Pixelscale's four tabs: devices with quick actions, exit node choice, Taildrop, and account and device settings](docs/tabs.png)
+![Pixelscale's four tabs: devices with quick actions, exit node choice, Taildrop, and account and device settings](docs/images/tabs.png)
 
-<sub>Shown with example devices.</sub>
+<sub>Shown with example devices (`tools/screenshots.sh`).</sub>
 
 Click the tray icon (or bind a key to `pixelscale toggle`) and a panel drops from the corner
 of the screen. It shows your tailnet and lets you change it without a terminal.
@@ -16,7 +16,6 @@ of the screen. It shows your tailnet and lets you change it without a terminal.
 - **Exit node**: pick one of your devices or none, and toggle local-network access.
 - **Taildrop**: drop files onto a device or the drop area to send them; save or discard received files.
 - **Settings**: switch between accounts, and toggle accept-routes, Tailscale DNS and shields-up.
-- **Four themes**: Ember, Forge, Frost and Geode.
 
 It talks to the Tailscale daemon directly over its local socket, so it needs `tailscaled`
 running but not the `tailscale` command.
@@ -58,8 +57,9 @@ cd pixelscale-*-x86_64-linux
 ./install.sh
 ```
 
-This installs into `~/.local` (binary, its bundled library, launcher entry, the four fonts) and makes Pixelscale
-start with your session. `./install.sh uninstall` removes it.
+This installs into `~/.local` (binary, its bundled library, launcher entry) and makes Pixelscale
+start with your session. If your system does not have the Glowgrid fonts yet, it installs them too
+(see [Fonts](#fonts)). `./install.sh uninstall` removes it.
 
 ### From source
 
@@ -87,6 +87,11 @@ inputs.pixelscale.url = "github:maxmaster55/pixelscale";
 # ...
 home.packages = [ inputs.pixelscale.packages.${pkgs.system}.default ];
 ```
+
+The flake builds the look from its `pixel_design_system` input. If your config uses the design
+system too, keep both on the same commit with
+`inputs.pixelscale.inputs.pixel_design_system.follows = "pixel_design_system";`.
+The package brings no fonts; install them as shown under [Fonts](#fonts).
 
 ## Use
 
@@ -118,16 +123,16 @@ Options, read when the background process starts:
 
 ### Tray icon
 
-A 3×3 lattice of cells. A lit "T" means connected; a coloured corner cell means an exit node
-is in use (theme colour) or that you need to log in (red). Left click toggles the panel; the
-menu has open, on/off and quit. On GNOME the tray needs the AppIndicator extension.
+A 3×3 lattice of cells: a gold "T" when connected, all grey when off. The top-right cell turns
+warm white while an exit node is in use, and red when you need to log in or `tailscaled` is not
+reachable. Left click toggles the panel; the menu has open, on/off and quit. On GNOME the tray
+needs the AppIndicator extension.
 
 ## Settings
 
 `~/.config/pixelscale/config.toml`. Every key is optional; these are the defaults.
 
 ```toml
-theme = "ember"        # "ember", "forge", "frost" or "geode"
 tray = true            # show the tray icon
 mode = "auto"          # "auto", "panel" or "window"
 
@@ -149,14 +154,34 @@ directory = ""         # where received files are saved; empty means your Downlo
 auto_save = false      # save received files as they arrive
 ```
 
-On a Glowgrid desktop, Pixelscale follows the desktop's theme (`~/.local/state/glowgrid/theme`)
-and ignores `theme`.
+## Look
+
+There is one look: the GTK kit of the [Glowgrid design system](https://github.com/maxmaster55/pixel_design_system)
+(`kit/gtk4/tokens.css` and `kit/gtk4/glowgrid.css`), compiled in. The Nix build takes it from the
+flake input; a plain `cargo build` takes the pinned copy in `vendor/glowgrid`, refreshed with
+`tools/vendor-glowgrid.sh`. On a Glowgrid desktop that places the kit's colour tokens in
+`~/.config/gtk-4.0/glowgrid-tokens.css`, Pixelscale uses that file, so it matches the desktop.
+
+Older settings files may still say `theme = ...`; the line is ignored (with a note on stderr).
 
 ## Fonts
 
-The look relies on four open fonts, bundled in `assets/fonts` and installed by the install
-script and the Nix package: Pixelify Sans, Silkscreen, VT323 and IBM Plex Sans (all under the
-SIL Open Font License). Without them it falls back to your system's sans and monospace fonts.
+The look uses the system's Glowgrid fonts: Ark Pixel 12 and 10 for words, VT323 for numbers and
+addresses, Silkscreen for tiny labels, plus the design system's fontconfig rules
+(`fonts/50-glowgrid.conf`), which map the names "Ark Pixel 10" and "Ark Pixel 12" onto the font
+files and keep every face crisp. The install script adds them from `vendor/glowgrid/fonts` when
+they are missing. On NixOS, install them from the design system (`glowgrid` here is a
+`pixel_design_system` flake input, `flake = false`):
+
+```nix
+fonts.packages = [ (pkgs.runCommand "glowgrid-fonts" { } ''
+  mkdir -p $out/share/fonts/glowgrid
+  cp ${glowgrid}/fonts/ArkPixel/*.otf ${glowgrid}/fonts/Silkscreen/*.ttf ${glowgrid}/fonts/VT323/*.ttf $out/share/fonts/glowgrid/
+'') ];
+fonts.fontconfig.localConf = builtins.readFile "${glowgrid}/fonts/50-glowgrid.conf";
+```
+
+All of them are under the SIL Open Font License.
 
 ## Limits
 
@@ -168,6 +193,7 @@ SIL Open Font License). Without them it falls back to your system's sans and mon
 
 ## Licence
 
-GPL-3.0-or-later. See [LICENSE](LICENSE). Fonts are under their own licences in `assets/fonts`.
+GPL-3.0-or-later. See [LICENSE](LICENSE). The fonts in `vendor/glowgrid/fonts` are under their own
+licences, next to them.
 
 Pixelscale is an independent project and is not affiliated with Tailscale Inc.

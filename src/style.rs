@@ -73,7 +73,7 @@ mod tests {
 
     #[test]
     fn follows_a_complete_system_file_only() {
-        let system = TOKENS.replace("#e8b83c", "#e8b83d");
+        let system = TOKENS.replace("#e8b83c", "#d9a93a");
         assert_eq!(pick_tokens(Some(&system)), system);
         let partial: String = TOKENS
             .lines()

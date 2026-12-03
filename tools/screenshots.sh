@@ -1,5 +1,5 @@
 #!/bin/sh
-# Render the README screenshots (docs/images/*.png) of the four tabs, with example devices from
+# Render the README screenshot (docs/images/tabs.png) of the four tabs, with example devices from
 # tools/demo-tailscaled.py and the vendored Glowgrid fonts, on a headless X server.
 # Needs: a debug build (cargo build), Xvfb, ffmpeg (x11grab), python3.
 #   tools/screenshots.sh
@@ -69,5 +69,5 @@ done
 ffmpeg -loglevel error -i "$out/devices.png" -i "$out/exit.png" -i "$out/drop.png" -i "$out/set.png" \
     -filter_complex "[0]format=rgba,pad=iw+16:ih:0:0:color=0x00000000[a];[1]format=rgba,pad=iw+16:ih:0:0:color=0x00000000[b];[2]format=rgba,pad=iw+16:ih:0:0:color=0x00000000[c];[3]format=rgba[d];[a][b][c][d]hstack=inputs=4" \
     -y "$out/tabs.png"
-rm "$out/exit.png" "$out/drop.png" "$out/set.png"
-echo "wrote $out/tabs.png and $out/devices.png"
+rm "$out/devices.png" "$out/exit.png" "$out/drop.png" "$out/set.png"
+echo "wrote $out/tabs.png"
