@@ -21,8 +21,10 @@ const TABS: [(&str, &str); 4] = [
     ("set", "Settings"),
 ];
 const CELLS: usize = 16;
-/// How long the panel takes to slide open or shut, and tabs to slide across.
+/// How long the panel takes to grow out of the bar or back into it.
 const OPEN_MS: u32 = 180;
+/// The margin of the kit's `.panel.edged`: room for the 2 px black edge line around the panel.
+const EDGE: i32 = 2;
 
 type ChangeHook = Box<dyn Fn(&Snapshot)>;
 
@@ -127,7 +129,7 @@ fn two_lines(title: &gtk::Widget, second: &gtk::Widget) -> gtk::Box {
 }
 
 fn text_button(text: &str, primary: bool) -> gtk::Button {
-    let b = gtk::Button::with_label(&text.to_uppercase());
+    let b = gtk::Button::with_label(text);
     b.add_css_class("text");
     if primary {
         b.add_css_class("primary");
@@ -202,7 +204,7 @@ impl Ui {
     pub fn new(app: &gtk::Application, config: Config, panel_mode: bool) -> Rc<Ui> {
         let window = gtk::ApplicationWindow::new(app);
         window.set_title(Some("Pixelscale"));
-        window.add_css_class("pixelscale");
+        window.add_css_class("glowgrid");
         window.set_decorated(false);
         window.set_default_size(config.panel.width, config.panel.height);
         window.set_hide_on_close(true);
@@ -210,8 +212,8 @@ impl Ui {
         let panel = gtk::Box::new(gtk::Orientation::Vertical, 0);
         panel.add_css_class("panel");
         if panel_mode {
-            // leave room inside the surface for the hard offset shadow
-            panel.add_css_class("shadowed");
+            // on a transparent surface: the panel gets its black edge line
+            panel.add_css_class("edged");
             panel.set_size_request(config.panel.width, config.panel.height);
         } else {
             window.add_css_class("plain");
@@ -257,10 +259,10 @@ impl Ui {
         panel.append(&tabbar);
 
         // ---- pages ----
+        // A new page appears in place (the `.fresh` rows step in); nothing slides in from a side.
         let stack = gtk::Stack::new();
         stack.set_vexpand(true);
-        stack.set_transition_type(gtk::StackTransitionType::SlideLeftRight);
-        stack.set_transition_duration(OPEN_MS);
+        stack.set_transition_type(gtk::StackTransitionType::None);
         let devices = gtk::Box::new(gtk::Orientation::Vertical, 8);
         let exits = gtk::Box::new(gtk::Orientation::Vertical, 8);
         let settings = gtk::Box::new(gtk::Orientation::Vertical, 8);
@@ -334,7 +336,7 @@ impl Ui {
         foot.append(&summary);
         panel.append(&foot);
 
-        // The panel slides down out of the bar when opened and back up when closed. The
+        // The panel grows down out of the bar's edge when opened and back up when closed. The
         // surface keeps its full size throughout, so the compositor never has to resize it.
         let revealer = gtk::Revealer::new();
         revealer.set_transition_type(gtk::RevealerTransitionType::SlideDown);
@@ -344,7 +346,10 @@ impl Ui {
         revealer.set_reveal_child(!panel_mode);
         let frame = gtk::Box::new(gtk::Orientation::Vertical, 0);
         if panel_mode {
-            frame.set_size_request(config.panel.width + 8, config.panel.height + 8);
+            frame.set_size_request(
+                config.panel.width + 2 * EDGE,
+                config.panel.height + 2 * EDGE,
+            );
         }
         frame.append(&revealer);
         window.set_child(Some(&frame));
@@ -554,7 +559,7 @@ impl Ui {
         self.refresh();
         self.window.present();
         self.revealer.set_reveal_child(true);
-        // rows rise into place once per opening, not on every data refresh
+        // rows appear in place once per opening, not on every data refresh
         self.stack.add_css_class("fresh");
         let u = self.clone();
         glib::timeout_add_local_once(std::time::Duration::from_millis(700), move || {
@@ -714,8 +719,10 @@ impl Ui {
                 .as_ref()
                 .map(|t| t.name.clone())
                 .unwrap_or_default();
+            // this device's name in full text colour, the rest of the line dim
             let mut parts = vec![format!(
-                "<span foreground=\"#e9def0\">{}</span>",
+                "<span foreground=\"{}\">{}</span>",
+                crate::style::tokens::TEXT,
                 glib::markup_escape_text(&s.this.name())
             )];
             if !s.this.ipv4().is_empty() {

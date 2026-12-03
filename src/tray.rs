@@ -7,7 +7,6 @@ use ksni::blocking::TrayMethods;
 
 pub struct Tray {
     pub state: TrayState,
-    pub theme: String,
     pub summary: String,
 }
 
@@ -24,7 +23,7 @@ impl ksni::Tray for Tray {
         [1usize, 2, 4]
             .into_iter()
             .map(|scale| {
-                let (size, data) = tray_pixmap(self.state, &self.theme, scale);
+                let (size, data) = tray_pixmap(self.state, scale);
                 ksni::Icon {
                     width: size,
                     height: size,
@@ -48,7 +47,7 @@ impl ksni::Tray for Tray {
 
     fn menu(&self) -> Vec<ksni::MenuItem<Self>> {
         use ksni::menu::StandardItem;
-        let on = !matches!(self.state, TrayState::Off | TrayState::NeedsLogin);
+        let on = self.state.connected();
         vec![
             StandardItem {
                 label: "Open Pixelscale".into(),
@@ -62,7 +61,7 @@ impl ksni::Tray for Tray {
                 } else {
                     "Turn Tailscale on".into()
                 },
-                enabled: self.state != TrayState::NeedsLogin,
+                enabled: !matches!(self.state, TrayState::NeedsLogin | TrayState::Unavailable),
                 activate: Box::new(move |_| crate::post(Action::SetRunning(!on))),
                 ..Default::default()
             }
@@ -81,10 +80,9 @@ impl ksni::Tray for Tray {
 pub type Handle = ksni::blocking::Handle<Tray>;
 
 /// Start the tray icon. Returns None when the session has no tray to show it in.
-pub fn spawn(theme: &str) -> Option<Handle> {
+pub fn spawn() -> Option<Handle> {
     let tray = Tray {
         state: TrayState::Off,
-        theme: theme.to_string(),
         summary: String::new(),
     };
     tray.spawn().ok()

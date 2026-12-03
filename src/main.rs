@@ -8,7 +8,7 @@ mod api;
 mod config;
 mod icons;
 mod model;
-mod theme;
+mod style;
 mod tray;
 mod ui;
 
@@ -59,15 +59,11 @@ struct App {
     app: gtk::Application,
     config: Config,
     config_error: Option<String>,
-    /// Created at startup: GTK objects cannot exist before the application has started.
-    css: RefCell<Option<gtk::CssProvider>>,
-    theme: RefCell<String>,
     ui: RefCell<Option<Rc<ui::Ui>>>,
     tray: RefCell<Option<tray::Handle>>,
     force_window: Cell<bool>,
     force_panel: Cell<bool>,
     no_tray: Cell<bool>,
-    _monitor: RefCell<Option<gio::FileMonitor>>,
 }
 
 thread_local! {
@@ -84,21 +80,13 @@ pub fn post(action: Action) {
     });
 }
 
-fn current_theme(config: &Config) -> String {
-    std::fs::read_to_string(config::glowgrid_theme_file())
-        .ok()
-        .and_then(|t| theme::parse_name(&t))
-        .or_else(|| theme::parse_name(&config.theme))
-        .unwrap_or("ember")
-        .to_string()
-}
-
 fn tray_state(snap: &model::Snapshot) -> TrayState {
     match snap.status.as_ref().map(|s| s.backend_state.as_str()) {
         Some("Running") if snap.exit_node().is_some() => TrayState::ExitNode,
         Some("Running") => TrayState::Connected,
         Some("NeedsLogin") | Some("NeedsMachineAuth") => TrayState::NeedsLogin,
-        _ => TrayState::Off,
+        Some(_) => TrayState::Off,
+        None => TrayState::Unavailable,
     }
 }
 
@@ -118,17 +106,6 @@ fn summary(snap: &model::Snapshot) -> String {
 }
 
 impl App {
-    fn apply_theme(&self) {
-        let name = current_theme(&self.config);
-        if let Some(css) = self.css.borrow().as_ref() {
-            css.load_from_string(&theme::css(&name));
-        }
-        *self.theme.borrow_mut() = name.clone();
-        if let Some(t) = self.tray.borrow().as_ref() {
-            t.update(|t| t.theme = name);
-        }
-    }
-
     /// Build the window on first use.
     fn ui(self: &Rc<Self>) -> Rc<ui::Ui> {
         if let Some(ui) = self.ui.borrow().as_ref() {
@@ -219,33 +196,18 @@ impl App {
     }
 
     fn startup(self: &Rc<Self>) {
-        let css = gtk::CssProvider::new();
         if let Some(display) = gdk::Display::default() {
+            let css = gtk::CssProvider::new();
+            css.load_from_string(&style::stylesheet());
             gtk::style_context_add_provider_for_display(
                 &display,
                 &css,
                 gtk::STYLE_PROVIDER_PRIORITY_APPLICATION,
             );
         }
-        *self.css.borrow_mut() = Some(css);
-        self.apply_theme();
-
-        // follow the Glowgrid desktop's theme switch, if this machine has one
-        let file = gio::File::for_path(config::glowgrid_theme_file());
-        if let Ok(monitor) =
-            file.monitor_file(gio::FileMonitorFlags::WATCH_MOVES, gio::Cancellable::NONE)
-        {
-            let me = Rc::downgrade(self);
-            monitor.connect_changed(move |_, _, _, _| {
-                if let Some(app) = me.upgrade() {
-                    app.apply_theme();
-                }
-            });
-            *self._monitor.borrow_mut() = Some(monitor);
-        }
 
         if self.config.tray && !self.no_tray.get() {
-            *self.tray.borrow_mut() = tray::spawn(&self.theme.borrow());
+            *self.tray.borrow_mut() = tray::spawn();
         }
 
         // Refresh every 3 s while the panel is open, every 15 s otherwise (tray, received files).
@@ -329,14 +291,11 @@ fn main() -> glib::ExitCode {
         app: app.clone(),
         config,
         config_error,
-        css: RefCell::new(None),
-        theme: RefCell::new("ember".into()),
         ui: RefCell::new(None),
         tray: RefCell::new(None),
         force_window: Cell::new(false),
         force_panel: Cell::new(false),
         no_tray: Cell::new(false),
-        _monitor: RefCell::new(None),
     });
     APP.with(|a| *a.borrow_mut() = Some(state.clone()));
 

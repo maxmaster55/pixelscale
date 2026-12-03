@@ -1,0 +1,147 @@
+/* Glowgrid for GTK 4, in the one Noita pixel language. Load kit/gtk4/tokens.css first, then this file:
+
+     let css = gtk::CssProvider::new();
+     css.load_from_string(&format!("{}{}", TOKENS, GLOWGRID));   // or load_from_path twice
+     gtk::style_context_add_provider_for_display(&display, &css, gtk::STYLE_PROVIDER_PRIORITY_APPLICATION);
+
+   Add the class "glowgrid" to your window. A transparent window with a ".panel.edged" child gets the 2px black
+   edge line around the panel (a zero-offset spread, not a drop shadow); add "plain" to the window for an
+   ordinary opaque one.
+
+   Panels, slots and controls are 2px grey frames. Hover lights the frame (frame-lit); focus and selection turn
+   the same frame white-gold (focus). Gold is the one accent. Radius 0, no blur, no offset shadows. Ligatures are
+   always off.
+
+   Classes (the same vocabulary as kit/web, without the gg- prefix because GTK scopes by window):
+     .panel .head .state .sub .tabs button.tab .count .page .group .row(.me) .dot(.on|.exit)
+     .name .tag .addr(.dim) .hint button.icon button.text(.primary) .pill .dropzone .cell(.full|.done|.failed)
+     .meta .message .foot .toast(.bad) .spark(.warm|.hot)   and GtkSwitch, plus switch.power
+
+   GTK notes: letter-spaced labels must not be ellipsised (Pango measures them too narrow);
+   icons are 7x7 bitmaps drawn in a DrawingArea in the widget's colour (kit/icons/icons.json). */
+* { border-radius: 0; box-shadow: none; text-shadow: none; outline: none; -gtk-icon-shadow: none; }
+
+window.glowgrid { background: transparent; color: @gg_text; font-family: "Ark Pixel 10", monospace; font-size: 20px; font-synthesis: none; font-variant-ligatures: none; font-feature-settings: "liga" 0, "clig" 0, "calt" 0; }
+window.glowgrid.plain { background: @gg_void; }
+
+.panel { background: @gg_panel; border: 2px solid @gg_frame; }
+.panel.edged { margin: 2px; box-shadow: 0 0 0 2px @gg_shadow; }
+.panel:focus-within, .panel.selected { border-color: @gg_focus; }
+
+.head { background: @gg_wall; padding: 12px; border-bottom: 2px solid @gg_frame; }
+.state { font-family: "Ark Pixel 12", monospace; text-shadow: 1px 0 0 currentColor; font-size: 24px; color: @gg_text; }
+.state.off { color: @gg_text_dim; }
+.state.warn { color: @gg_flight; }
+.sub { font-family: "VT323", monospace; font-size: 20px; color: @gg_text_dim; }
+
+/* switches: a framed track and a square thumb */
+switch { background: @gg_slot; border: 2px solid @gg_frame; min-width: 40px; min-height: 18px; padding: 2px; }
+switch:hover { border-color: @gg_frame_lit; }
+switch:checked { background: @gg_gold; border-color: @gg_gold; }
+switch slider { background: @gg_frame_lit; min-width: 14px; min-height: 14px; border: none; margin: 0; }
+switch:checked slider { background: @gg_void; }
+switch:disabled { background: @gg_panel; border-color: @gg_slot; }
+switch.power { min-width: 60px; min-height: 26px; }
+switch.power slider { min-width: 24px; min-height: 22px; }
+switch.power:checked { background: @gg_toxic; border-color: @gg_toxic; }
+switch:focus-visible, button:focus-visible { border-color: @gg_focus; }
+
+.tabs { background: @gg_wall; border-bottom: 2px solid @gg_frame; }
+button.tab { background: transparent; color: @gg_text_dim; border: none; border-top: 2px solid transparent; padding: 8px 4px 6px 4px;
+  font-family: "Silkscreen", monospace; font-size: 8px; letter-spacing: 1px; min-height: 0; }
+button.tab:hover { color: @gg_text; }
+button.tab:checked { background: @gg_panel; color: @gg_gold; border-top-color: @gg_gold; }
+button.tab:focus-visible { border-color: @gg_focus; }
+button.tab:disabled { color: @gg_frame; }
+.count { font-family: "VT323", monospace; font-size: 20px; letter-spacing: 0; color: @gg_text_dim; }
+
+.page { padding: 12px; }
+scrolledwindow, viewport, stack, list, .page { background: transparent; }
+scrollbar { background: transparent; border: none; }
+scrollbar slider { background: @gg_frame; min-width: 6px; min-height: 24px; border: none; margin: 2px; }
+scrollbar slider:hover { background: @gg_frame_lit; }
+
+.group { font-family: "Silkscreen", monospace; font-size: 8px; letter-spacing: 1px; color: @gg_text_dim; padding: 4px 4px 0 4px; }
+.row { background: @gg_slot; border: 2px solid transparent; padding: 6px 10px; }
+.row:hover { border-color: @gg_frame_lit; }
+.row.me { border-color: @gg_focus; }
+.row.drop-over { border-color: @gg_gold; }
+.dot { background: @gg_frame; min-width: 12px; min-height: 12px; }
+.dot.on { background: @gg_toxic; }
+.dot.exit { background: @gg_gold; }
+.name { text-shadow: 1px 0 0 currentColor; }
+.tag { font-family: "Silkscreen", monospace; font-size: 8px; letter-spacing: 1px; color: @gg_text_dim; }
+.tag.me { color: @gg_gold; }
+.addr { font-family: "VT323", monospace; font-size: 20px; color: @gg_text; }
+.addr.dim { color: @gg_text_dim; }
+.hint { color: @gg_text_dim; }
+
+button.icon { background: @gg_slot; color: @gg_frame_lit; border: 2px solid @gg_frame; min-width: 28px; min-height: 28px; padding: 0; }
+button.icon:hover { border-color: @gg_frame_lit; color: @gg_text; }
+button.icon:active { padding-top: 2px; }
+button.icon:disabled { background: @gg_panel; border-color: @gg_slot; color: @gg_frame; }
+
+button.text { font-family: "Ark Pixel 12", monospace; font-size: 12px; padding: 6px 14px; min-height: 0;
+  background: @gg_slot; color: @gg_text; border: 2px solid @gg_frame; }
+button.text:hover { border-color: @gg_frame_lit; }
+button.text:active { padding-top: 8px; padding-bottom: 4px; }
+button.text.primary { background: @gg_gold; border-color: @gg_gold; color: @gg_void; text-shadow: 1px 0 0 currentColor; }
+button.text.primary:hover { border-color: @gg_frame_lit; }
+button.text:disabled { background: @gg_panel; border-color: @gg_slot; color: @gg_text_dim; }
+.pill { font-family: "Silkscreen", monospace; font-size: 8px; letter-spacing: 1px; padding: 4px 8px; background: @gg_gold; color: @gg_void; }
+
+.dropzone { background: @gg_slot; border: 2px dashed @gg_frame; padding: 20px 12px; color: @gg_text_dim; }
+.dropzone.drop-over { border-color: @gg_gold; }
+.dropzone .big { font-family: "Ark Pixel 12", monospace; text-shadow: 1px 0 0 currentColor; font-size: 12px; color: @gg_text; }
+.cell { background: @gg_earth_1; min-height: 8px; }
+.cell.full { background: @gg_gold; }
+.cell.done { background: @gg_toxic; }
+.cell.failed { background: @gg_health; }
+.meta { font-family: "VT323", monospace; font-size: 20px; color: @gg_text_dim; }
+
+dropdown > button { background: @gg_slot; color: @gg_text; border: 2px solid @gg_frame; padding: 6px 10px; min-height: 0; }
+dropdown > button:hover { border-color: @gg_frame_lit; }
+popover > contents { background: @gg_panel; border: 2px solid @gg_frame; box-shadow: 0 0 0 2px @gg_shadow; padding: 4px; color: @gg_text; }
+popover > arrow { background: transparent; border: none; }
+popover listview > row { padding: 6px 10px; border: 2px solid transparent; }
+popover listview > row:hover { background: @gg_slot; }
+popover listview > row:selected { background: @gg_slot; border-color: @gg_focus; color: @gg_focus; }
+
+.message { padding: 28px 20px; color: @gg_text_dim; }
+.message .big { font-family: "Ark Pixel 12", monospace; text-shadow: 1px 0 0 currentColor; font-size: 24px; color: @gg_text; }
+
+.foot { background: @gg_void; border-top: 2px solid @gg_frame; padding: 8px 12px; font-family: "VT323", monospace; font-size: 20px; color: @gg_text_dim; }
+.toast { color: @gg_toxic; }
+.toast.bad { color: @gg_health; }
+.good { color: @gg_toxic; }
+
+/* ---- motion: short, and in held steps rather than smooth tweens ---- */
+switch { transition: background-color 120ms steps(3), border-color 120ms steps(3); }
+switch slider { transition: background-color 120ms steps(3); }
+.row { transition: border-color 80ms steps(2); }
+button.tab { transition: color 80ms steps(2), border-color 80ms steps(2), background-color 80ms steps(2); }
+button.icon, button.text { transition: background-color 80ms steps(2), color 80ms steps(2), border-color 80ms steps(2); }
+.cell { transition: background-color 120ms steps(2); }
+
+/* lights breathe: two held levels, like a pixel-art glow */
+@keyframes breathe { from { opacity: 1; } to { opacity: 0.55; } }
+.dot.on, .dot.exit { animation: breathe 1.4s steps(2, jump-none) infinite alternate; }
+.state.warn { animation: breathe 0.8s steps(2, jump-none) infinite alternate; }
+
+/* rows appear in place when the panel opens, one after another: opacity in four held steps with a 2px hop */
+@keyframes appear { from { opacity: 0; transform: translateY(2px); } to { opacity: 1; transform: translateY(0); } }
+.fresh .row, .fresh .group, .fresh .dropzone { animation: appear 160ms steps(4) both; }
+.fresh .page > :nth-child(2) { animation-delay: 30ms; }
+.fresh .page > :nth-child(3) { animation-delay: 60ms; }
+.fresh .page > :nth-child(4) { animation-delay: 90ms; }
+.fresh .page > :nth-child(5) { animation-delay: 120ms; }
+.fresh .page > :nth-child(6) { animation-delay: 150ms; }
+.fresh .page > :nth-child(7) { animation-delay: 180ms; }
+.fresh .page > :nth-child(8) { animation-delay: 210ms; }
+.fresh .page > :nth-child(n+9) { animation-delay: 240ms; }
+
+/* the spark chase in the footer */
+.spark { background: @gg_earth_1; min-width: 6px; min-height: 6px; }
+.spark.warm { background: @gg_gold; }
+.spark.hot { background: @gg_focus; }
+tooltip { background: @gg_panel; border: 2px solid @gg_frame_lit; color: @gg_text; padding: 4px 8px; }

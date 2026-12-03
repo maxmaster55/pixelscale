@@ -6,9 +6,6 @@ use std::path::PathBuf;
 #[derive(Debug, Clone, Deserialize)]
 #[serde(default)]
 pub struct Config {
-    /// "ember", "forge", "frost" or "geode". When a Glowgrid desktop is present
-    /// (~/.local/state/glowgrid/theme exists) that file wins and is followed live.
-    pub theme: String,
     /// Show an icon in the system tray.
     pub tray: bool,
     /// "auto" (panel where the compositor supports it, else a window), "panel" or "window".
@@ -47,7 +44,6 @@ pub struct Taildrop {
 impl Default for Config {
     fn default() -> Self {
         Config {
-            theme: "ember".into(),
             tray: true,
             mode: "auto".into(),
             panel: Panel::default(),
@@ -70,12 +66,19 @@ impl Default for Panel {
     }
 }
 
-pub fn config_dir() -> PathBuf {
+/// Settings that older versions read and this one ignores, so old files still load.
+const RETIRED: [(&str, &str); 1] = [("theme", "there is one look now, the Glowgrid design system")];
+
+/// $XDG_CONFIG_HOME, or ~/.config.
+pub fn config_home() -> PathBuf {
     std::env::var_os("XDG_CONFIG_HOME")
         .map(PathBuf::from)
         .filter(|p| p.is_absolute())
         .unwrap_or_else(|| home().join(".config"))
-        .join("pixelscale")
+}
+
+pub fn config_dir() -> PathBuf {
+    config_home().join("pixelscale")
 }
 
 pub fn home() -> PathBuf {
@@ -84,13 +87,15 @@ pub fn home() -> PathBuf {
         .unwrap_or_else(|| PathBuf::from("/"))
 }
 
-/// The Glowgrid desktop's theme file, if this machine has one.
-pub fn glowgrid_theme_file() -> PathBuf {
-    std::env::var_os("XDG_STATE_HOME")
-        .map(PathBuf::from)
-        .filter(|p| p.is_absolute())
-        .unwrap_or_else(|| home().join(".local/state"))
-        .join("glowgrid/theme")
+/// The retired settings a file still sets, each with the reason it is ignored.
+fn retired_keys(text: &str) -> Vec<(&'static str, &'static str)> {
+    let Ok(table) = text.parse::<toml::Table>() else {
+        return Vec::new();
+    };
+    RETIRED
+        .into_iter()
+        .filter(|(key, _)| table.contains_key(*key))
+        .collect()
 }
 
 impl Config {
@@ -101,7 +106,12 @@ impl Config {
         match std::fs::read_to_string(&path) {
             Err(_) => (Config::default(), None),
             Ok(text) => match toml::from_str::<Config>(&text) {
-                Ok(c) => (c, None),
+                Ok(c) => {
+                    for (key, why) in retired_keys(&text) {
+                        eprintln!("pixelscale: ignoring `{key}` in {}: {why}", path.display());
+                    }
+                    (c, None)
+                }
                 Err(e) => (
                     Config::default(),
                     Some(format!("{}: {}", path.display(), e.message())),
@@ -181,7 +191,6 @@ mod tests {
     #[test]
     fn defaults_when_empty() {
         let c: Config = toml::from_str("").unwrap();
-        assert_eq!(c.theme, "ember");
         assert!(c.tray);
         assert_eq!(c.panel.width, 440);
         assert_eq!(c.ssh_command("home"), vec!["ssh", "home"]);
@@ -197,5 +206,16 @@ mod tests {
         assert_eq!(c.panel.margin_x, 40);
         assert_eq!(c.panel.margin_y, 8);
         assert_eq!(c.ssh_command("vps"), vec!["tailscale", "ssh", "me@vps"]);
+    }
+
+    #[test]
+    fn old_theme_setting_is_accepted_and_reported() {
+        let text = "theme = \"frost\"\ntray = false\n";
+        let c: Config = toml::from_str(text).unwrap();
+        assert!(!c.tray);
+        assert_eq!(retired_keys(text).len(), 1);
+        assert_eq!(retired_keys(text)[0].0, "theme");
+        assert!(retired_keys("tray = true\n").is_empty());
+        assert!(retired_keys("not toml [").is_empty());
     }
 }

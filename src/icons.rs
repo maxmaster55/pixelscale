@@ -60,6 +60,14 @@ pub enum TrayState {
     ExitNode,
     Off,
     NeedsLogin,
+    /// tailscaled is not reachable.
+    Unavailable,
+}
+
+impl TrayState {
+    pub fn connected(self) -> bool {
+        matches!(self, TrayState::Connected | TrayState::ExitNode)
+    }
 }
 
 fn rgb(hex: &str) -> (u8, u8, u8) {
@@ -67,21 +75,19 @@ fn rgb(hex: &str) -> (u8, u8, u8) {
     ((v >> 16) as u8, (v >> 8) as u8, v as u8)
 }
 
-/// The tray icon: a 3x3 lattice of cells with a "T" lit when connected. Returns
-/// (size, ARGB32 bytes in network byte order), the format StatusNotifierItem wants.
-pub fn tray_pixmap(state: TrayState, theme: &str, scale: usize) -> (i32, Vec<u8>) {
-    let p = crate::theme::palette(theme);
-    let lit = rgb("#e9def0");
-    let unlit = rgb("#3b2a3f");
+/// The tray icon: a 3x3 lattice of cells, a gold "T" when connected, grey frame cells when not.
+/// The top-right cell marks an exit node in use (warm white) or a problem (health red).
+/// Returns (size, ARGB32 bytes in network byte order), the format StatusNotifierItem wants.
+pub fn tray_pixmap(state: TrayState, scale: usize) -> (i32, Vec<u8>) {
+    use crate::style::tokens;
+    let lit = rgb(tokens::GOLD);
+    let unlit = rgb(tokens::FRAME);
     let mark = match state {
-        TrayState::ExitNode => Some(rgb(p.glow_2)),
-        TrayState::NeedsLogin => Some(rgb("#ff5f5f")),
-        _ => None,
+        TrayState::ExitNode => Some(rgb(tokens::TEXT)),
+        TrayState::NeedsLogin | TrayState::Unavailable => Some(rgb(tokens::HEALTH)),
+        TrayState::Connected | TrayState::Off => None,
     };
-    let on = matches!(
-        state,
-        TrayState::Connected | TrayState::ExitNode | TrayState::NeedsLogin
-    );
+    let on = state.connected();
     let size = 16 * scale;
     let mut px = vec![0u8; size * size * 4];
     for j in 0..3 {
@@ -121,18 +127,21 @@ mod tests {
 
     #[test]
     fn tray_pixmap_shape() {
-        let (size, px) = tray_pixmap(TrayState::Connected, "ember", 2);
+        let (size, px) = tray_pixmap(TrayState::Connected, 2);
         assert_eq!(size, 32);
         assert_eq!(px.len(), 32 * 32 * 4);
-        // top-left cell is unlit stone, centre cell is lit, the gutter is transparent
+        // top-left cell is unlit frame grey, centre cell is gold, the gutter is transparent
         let at = |x: usize, y: usize| &px[(y * 32 + x) * 4..(y * 32 + x) * 4 + 4];
-        assert_eq!(at(3, 3), &[255, 0x3b, 0x2a, 0x3f]);
-        assert_eq!(at(15, 15), &[255, 0xe9, 0xde, 0xf0]);
+        assert_eq!(at(3, 3), &[255, 0x5d, 0x58, 0x62]);
+        assert_eq!(at(15, 15), &[255, 0xe8, 0xb8, 0x3c]);
         assert_eq!(at(0, 0), &[0, 0, 0, 0]);
-        let (_, off) = tray_pixmap(TrayState::Off, "ember", 1);
-        assert_eq!(
-            &off[(7 * 16 + 7) * 4..(7 * 16 + 7) * 4 + 4],
-            &[255, 0x3b, 0x2a, 0x3f]
-        );
+        let cell =
+            |px: &[u8], x: usize, y: usize| px[(y * 16 + x) * 4..(y * 16 + x) * 4 + 4].to_vec();
+        let (_, off) = tray_pixmap(TrayState::Off, 1);
+        assert_eq!(cell(&off, 7, 7), [255, 0x5d, 0x58, 0x62]);
+        // a problem: nothing lit, the corner cell in health red
+        let (_, gone) = tray_pixmap(TrayState::Unavailable, 1);
+        assert_eq!(cell(&gone, 7, 7), [255, 0x5d, 0x58, 0x62]);
+        assert_eq!(cell(&gone, 12, 2), [255, 0xb8, 0x35, 0x2b]);
     }
 }
