@@ -5,6 +5,7 @@
   wrapGAppsHook4,
   gtk4,
   gtk4-layer-shell,
+  glowgrid, # the Glowgrid design system (flake input pixel_design_system)
 }:
 
 rustPlatform.buildRustPackage {
@@ -16,21 +17,25 @@ rustPlatform.buildRustPackage {
     fileset = lib.fileset.unions [
       ../Cargo.toml
       ../Cargo.lock
+      ../build.rs
       ../src
       ../data
-      ../assets
     ];
   };
 
   cargoLock.lockFile = ../Cargo.lock;
 
+  # build.rs compiles the kit in from here instead of vendor/glowgrid
+  env.GLOWGRID_DIR = "${glowgrid}";
+
   nativeBuildInputs = [ pkg-config wrapGAppsHook4 ];
   buildInputs = [ gtk4 gtk4-layer-shell ];
 
+  # The fonts are the system's: a Glowgrid desktop installs the design system's fonts/ and
+  # 50-glowgrid.conf (see the README).
   postInstall = ''
     install -Dm644 data/io.github.maxmaster55.Pixelscale.desktop -t $out/share/applications
     install -Dm644 data/io.github.maxmaster55.Pixelscale.svg -t $out/share/icons/hicolor/scalable/apps
-    install -Dm644 assets/fonts/*/*.ttf -t $out/share/fonts/truetype/pixelscale
   '';
 
   meta = {

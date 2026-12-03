@@ -16,9 +16,27 @@
         "type": "github"
       }
     },
+    "pixel_design_system": {
+      "flake": false,
+      "locked": {
+        "lastModified": 1796288754,
+        "narHash": "sha256-pXHN5VpnEbMtVyBwkrWoVs6xDaGfd5yX8DPzdGnxv8A=",
+        "owner": "maxmaster55",
+        "repo": "pixel_design_system",
+        "rev": "613e7597afcd72d5a6ca0ba9466b8498289c5381",
+        "type": "github"
+      },
+      "original": {
+        "owner": "maxmaster55",
+        "ref": "noita",
+        "repo": "pixel_design_system",
+        "type": "github"
+      }
+    },
     "root": {
       "inputs": {
-        "nixpkgs": "nixpkgs"
+        "nixpkgs": "nixpkgs",
+        "pixel_design_system": "pixel_design_system"
       }
     }
   },
