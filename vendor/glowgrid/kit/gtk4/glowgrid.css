@@ -21,7 +21,7 @@
    icons are 7x7 bitmaps drawn in a DrawingArea in the widget's colour (kit/icons/icons.json). */
 * { border-radius: 0; box-shadow: none; text-shadow: none; outline: none; -gtk-icon-shadow: none; }
 
-window.glowgrid { background: transparent; color: @gg_text; font-family: "Ark Pixel 10", monospace; font-size: 20px; font-synthesis: none; font-variant-ligatures: none; font-feature-settings: "liga" 0, "clig" 0, "calt" 0; }
+window.glowgrid { background: transparent; color: @gg_text; font-family: "Ark Pixel 10", monospace; font-size: 20px; font-variant-ligatures: none; font-feature-settings: "liga" 0, "clig" 0, "calt" 0; }
 window.glowgrid.plain { background: @gg_void; }
 
 .panel { background: @gg_panel; border: 2px solid @gg_frame; }
@@ -123,10 +123,11 @@ button.tab { transition: color 80ms steps(2), border-color 80ms steps(2), backgr
 button.icon, button.text { transition: background-color 80ms steps(2), color 80ms steps(2), border-color 80ms steps(2); }
 .cell { transition: background-color 120ms steps(2); }
 
-/* lights breathe: two held levels, like a pixel-art glow */
-@keyframes breathe { from { opacity: 1; } to { opacity: 0.55; } }
-.dot.on, .dot.exit { animation: breathe 1.4s steps(2, jump-none) infinite alternate; }
-.state.warn { animation: breathe 0.8s steps(2, jump-none) infinite alternate; }
+/* lights breathe: two held levels, like a pixel-art glow. GTK knows only steps(n, start|end): steps(2, end) over
+   1 -> 0.1 holds 1, then 0.55 (the halfway value), each for half the period. */
+@keyframes breathe { from { opacity: 1; } to { opacity: 0.1; } }
+.dot.on, .dot.exit { animation: breathe 2.8s steps(2, end) infinite; }
+.state.warn { animation: breathe 1.6s steps(2, end) infinite; }
 
 /* rows appear in place when the panel opens, one after another: opacity in four held steps with a 2px hop */
 @keyframes appear { from { opacity: 0; transform: translateY(2px); } to { opacity: 1; transform: translateY(0); } }
