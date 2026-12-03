@@ -32,6 +32,9 @@ cat > "$tmp/fonts.conf" <<EOF
 </fontconfig>
 EOF
 
+# build the font cache now; otherwise the first run spends its seconds on it and is shot half-drawn
+FONTCONFIG_FILE="$tmp/fonts.conf" fc-list >/dev/null
+
 Xvfb "$display" -screen 0 1280x800x24 -nolisten tcp >"$tmp/xvfb.log" 2>&1 &
 xvfb=$!
 python3 "$repo/tools/demo-tailscaled.py" "$tmp/demo.sock" &
@@ -40,15 +43,24 @@ sleep 2
 
 for tab in devices exit drop set; do
     # a fresh HOME each time: no settings file, no system tokens, the built-in look
-    env -i PATH="$PATH" LD_LIBRARY_PATH="${LD_LIBRARY_PATH:-}" XDG_DATA_DIRS="${XDG_DATA_DIRS:-/usr/share}" \
-        HOME="$tmp/home" XDG_CONFIG_HOME="$tmp/home/.config" XDG_STATE_HOME="$tmp/home/.state" \
+    env HOME="$tmp/home" XDG_CONFIG_HOME="$tmp/home/.config" XDG_STATE_HOME="$tmp/home/.state" \
         DISPLAY="$display" GDK_BACKEND=x11 GTK_A11Y=none FONTCONFIG_FILE="$tmp/fonts.conf" \
         PIXELSCALE_SOCKET="$tmp/demo.sock" PIXELSCALE_TAB="$tab" \
         "$repo/target/debug/pixelscale" --window --no-tray >"$tmp/$tab.log" 2>&1 &
     app=$!
-    sleep 4
-    ffmpeg -loglevel error -f x11grab -video_size "${width}x${height}" -i "$display+0,0" \
-        -frames:v 1 -y "$out/$tab.png"
+    # start-up under Xvfb's software renderer takes seconds: grab until two shots a second apart
+    # match (the data has arrived and the rows have stepped in), at most 20 s
+    rm -f "$out/$tab.png"
+    sleep 3
+    for _ in $(seq 20); do
+        ffmpeg -loglevel error -f x11grab -video_size "${width}x${height}" -i "$display+0,0" \
+            -frames:v 1 -y "$tmp/shot.png"
+        if [ -f "$out/$tab.png" ] && cmp -s "$tmp/shot.png" "$out/$tab.png"; then
+            break
+        fi
+        mv "$tmp/shot.png" "$out/$tab.png"
+        sleep 1
+    done
     kill "$app"
     wait "$app" 2>/dev/null || true
 done

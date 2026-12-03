@@ -341,7 +341,12 @@ impl Ui {
         let revealer = gtk::Revealer::new();
         revealer.set_transition_type(gtk::RevealerTransitionType::SlideDown);
         revealer.set_transition_duration(OPEN_MS);
-        revealer.set_valign(gtk::Align::Start);
+        if panel_mode {
+            revealer.set_valign(gtk::Align::Start);
+        } else {
+            // an ordinary window: the panel fills it, whatever size it is given
+            revealer.set_vexpand(true);
+        }
         revealer.set_child(Some(&panel));
         revealer.set_reveal_child(!panel_mode);
         let frame = gtk::Box::new(gtk::Orientation::Vertical, 0);
