@@ -198,7 +198,7 @@ impl App {
     fn startup(self: &Rc<Self>) {
         if let Some(display) = gdk::Display::default() {
             let css = gtk::CssProvider::new();
-            css.load_from_string(&style::stylesheet());
+            css.load_from_string(&style::stylesheet(&self.config.fonts));
             gtk::style_context_add_provider_for_display(
                 &display,
                 &css,

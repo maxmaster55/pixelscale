@@ -149,6 +149,10 @@ margin_y = 8
 width = 440
 height = 600
 
+[fonts]                # your desktop's fonts instead of the pixel ones; empty keeps the pixel look
+ui = ""                # names, titles, labels and buttons, e.g. "Lexend"
+mono = ""              # addresses and numbers, e.g. "JetBrainsMono Nerd Font"
+
 [taildrop]
 directory = ""         # where received files are saved; empty means your Downloads folder
 auto_save = false      # save received files as they arrive
@@ -166,7 +170,8 @@ Older settings files may still say `theme = ...`; the line is ignored (with a no
 
 ## Fonts
 
-The look uses the system's Glowgrid fonts: Ark Pixel 12 and 10 for words, VT323 for numbers and
+Set `[fonts]` in the settings file to use your desktop's own fonts. Otherwise, the look uses the
+system's Glowgrid fonts: Ark Pixel 12 and 10 for words, VT323 for numbers and
 addresses, Silkscreen for tiny labels, plus the design system's fontconfig rules
 (`fonts/50-glowgrid.conf`), which map the names "Ark Pixel 10" and "Ark Pixel 12" onto the font
 files and keep every face crisp. The install script adds them from `vendor/glowgrid/fonts` when

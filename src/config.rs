@@ -11,6 +11,7 @@ pub struct Config {
     /// "auto" (panel where the compositor supports it, else a window), "panel" or "window".
     pub mode: String,
     pub panel: Panel,
+    pub fonts: Fonts,
     /// Program and arguments used to open a terminal for SSH. The ssh command is appended.
     /// Empty means: $TERMINAL, then the first of kitty, foot, alacritty, wezterm,
     /// gnome-terminal, konsole, xterm that is installed.
@@ -32,6 +33,16 @@ pub struct Panel {
     pub height: i32,
 }
 
+/// The desktop's own fonts, used instead of the kit's pixel faces.
+#[derive(Debug, Clone, Default, Deserialize)]
+#[serde(default)]
+pub struct Fonts {
+    /// Names, titles, labels and buttons. Empty means the kit's pixel faces.
+    pub ui: String,
+    /// Addresses, counts and other numbers. Empty means the kit's pixel face.
+    pub mono: String,
+}
+
 #[derive(Debug, Clone, Default, Deserialize)]
 #[serde(default)]
 pub struct Taildrop {
@@ -47,6 +58,7 @@ impl Default for Config {
             tray: true,
             mode: "auto".into(),
             panel: Panel::default(),
+            fonts: Fonts::default(),
             terminal: Vec::new(),
             ssh: vec!["ssh".into(), "{host}".into()],
             taildrop: Taildrop::default(),
